@@ -1,6 +1,8 @@
+from typing import Optional
+
 from mcp.types import Prompt, PromptMessage
 
-from core.chat import Chat
+from core.chat import Chat, EventCallback
 from core.llm.base import ChatMessage, LLMProvider
 from mcp_client import MCPClient
 
@@ -89,7 +91,20 @@ class CliChat(Chat):
             )
         return True
 
-    async def _process_query(self, query: str) -> None:
+    async def _process_query(
+        self, query: str, on_event: Optional[EventCallback] = None
+    ) -> None:
+        if query.startswith("/"):
+            parts = query.split()
+            cmd = parts[0].lstrip("/")
+            await self._emit(
+                on_event,
+                {
+                    "stage": "prompt",
+                    "detail": f"Loading MCP prompt '/{cmd}'...",
+                },
+            )
+
         if await self._process_command(query):
             return
 
@@ -97,6 +112,14 @@ class CliChat(Chat):
         if not added_resources:
             self.messages.append(ChatMessage(role="user", content=query))
             return
+
+        await self._emit(
+            on_event,
+            {
+                "stage": "resource",
+                "detail": "Injected @document resource into context.",
+            },
+        )
 
         prompt = f"""The user has a question:
 <query>

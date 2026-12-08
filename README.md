@@ -84,6 +84,20 @@ Inside the prompt:
 - Type `/` (then `Space`) to run a parameterized MCP Prompt (e.g. `/summarize plan.md` or `/format notes.txt`).
 - Ask natural language questions or instruct the assistant to read, edit, or create documents in `docs/`.
 
+### 4. Or Run the Web UI (FastAPI + React)
+Start the FastAPI backend (Terminal 1):
+```bash
+source .venv/bin/activate
+uvicorn api:app --reload
+```
+Start the React frontend (Terminal 2):
+```bash
+cd web
+npm install
+npm run dev
+```
+Then open `http://localhost:5173`.
+
 ---
 
 ## Inspecting the MCP Server Standalone
