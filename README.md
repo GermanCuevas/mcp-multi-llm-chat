@@ -1,17 +1,43 @@
 # MCP Multi-LLM Document Chat
 
-A provider-agnostic interactive CLI and **Model Context Protocol (MCP)** server/client built in Python.  
-It exposes local `.md` and `.txt` documents via all three MCP primitives (**Tools**, **Resources**, and **Prompts**) and decouples the chat orchestration from any specific AI SDK using the **Provider / Adapter pattern**.
+**Language:** English | [Español](README.es.md)  
+**Live Demo:** [https://mcp-multi-llm-chat.onrender.com](https://mcp-multi-llm-chat.onrender.com) *(Note: hosted on Render Free tier; first visit after 15 min of inactivity may take ~40s to wake up)*
+
+A provider-agnostic **Web App (FastAPI + React)** and **Interactive CLI** built around the **Model Context Protocol (MCP)** in Python.  
+It exposes local `.md` and `.txt` documents via all three MCP primitives (**Tools**, **Resources**, and **Prompts**) and decouples chat orchestration from any specific AI SDK using the **Provider / Adapter pattern**.
+
+---
+
+## Key Features
+
+- **All 3 MCP Primitives in Action:**
+  - **Resources (`@mcp.resource`):** App-controlled read-only context injection via `@filename`.
+  - **Prompts (`@mcp.prompt`):** User-controlled slash commands (`/summarize`, `/format`).
+  - **Tools (`@mcp.tool`):** LLM-controlled functions (`read_doc_contents`, `edit_document`, `create_document`).
+- **Provider / Adapter Architecture (`core/llm/`):** Switch seamlessly between **Google Gemini**, **OpenAI-compatible APIs** (OpenAI, Groq, OpenRouter, Ollama), and **Anthropic (Claude)** via `.env` without changing application code.
+- **Interactive Web UI (React + FastAPI SSE):**
+  - Live **MCP Primitives Explorer** sidebar showing who activates each primitive (`App`, `User`, or `LLM`).
+  - Real-time **Robot Pipeline Visualizer** powered by Server-Sent Events (`/api/chat/stream`) and per-message **MCP Trace**.
+  - Live LLM HTTP status indicator (`200 OK` / `429 ERR`) + on-demand `Ping` check.
+- **Dual Interface:** Same core powers both the terminal CLI (`main.py`) and the Web API (`api.py`).
+- **Security & Testing:** Path traversal protection, extension allowlisting, per-IP rate limiting, and an 18-test `pytest` suite.
 
 ---
 
 ## Architecture
 
 ```text
-+-------------------------------------------------------------------+
-|                         CliApp (core/cli.py)                      |
-|               Interactive terminal UI (@ and / autocomplete)      |
-+---------------------------------+---------------------------------+
++-------------------------------+   +-------------------------------+
+|    React Web UI (web/src/)    |   |      CliApp (core/cli.py)     |
+|  SSE Pipeline + Primitives UI |   |   Terminal @ / autocomplete   |
++---------------+---------------+   +---------------+---------------+
+                | HTTP / SSE                        |
+                v                                   |
++-------------------------------+                   |
+|     FastAPI (api.py)          |                   |
++---------------+---------------+                   |
+                |                                   |
+                +-----------------+-----------------+
                                   |
                                   v
 +-------------------------------------------------------------------+
@@ -32,17 +58,12 @@ It exposes local `.md` and `.txt` documents via all three MCP primitives (**Tool
                                       +-----------------------------+
 ```
 
-### MCP Primitives Implemented
+### MCP Primitives Summary
 | Primitive | Who triggers it | Implemented in `mcp_server.py` |
 |---|---|---|
-| **Tools** (`@mcp.tool`) | The LLM autonomously | `read_doc_contents`, `edit_document`, `create_document` |
 | **Resources** (`@mcp.resource`) | The client app (`@filename`) | `docs://documents`, `docs://documents/{doc_id}` |
 | **Prompts** (`@mcp.prompt`) | The user (`/command`) | `format`, `summarize` |
-
-### Security Highlights
-- Path traversal protection (`_resolve_doc_path`) confines all file operations to `docs/`.
-- Extension allowlist restricts operations to `.md` and `.txt` files.
-- `.env` is excluded via `.gitignore`; `.env.example` provides a safe template.
+| **Tools** (`@mcp.tool`) | The LLM autonomously | `read_doc_contents`, `edit_document`, `create_document` |
 
 ---
 
@@ -53,7 +74,7 @@ It exposes local `.md` and `.txt` documents via all three MCP primitives (**Tool
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Default (Gemini)
+# Default (Gemini + FastAPI + CLI)
 pip install -e .
 
 # Or install all optional LLM providers + test tools
@@ -71,37 +92,34 @@ GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-To switch providers without changing any application code, update `LLM_PROVIDER`:
+To switch providers, update `LLM_PROVIDER`:
 - **OpenAI / Groq / Ollama:** `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...`, `OPENAI_MODEL=...`, and optional `OPENAI_BASE_URL=...`
 - **Anthropic (Claude):** `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...`, `CLAUDE_MODEL=...`
 
-### 3. Run the CLI
-```bash
-python main.py
-```
-Inside the prompt:
-- Type `@` to autocomplete and attach a document as an MCP Resource.
-- Type `/` (then `Space`) to run a parameterized MCP Prompt (e.g. `/summarize plan.md` or `/format notes.txt`).
-- Ask natural language questions or instruct the assistant to read, edit, or create documents in `docs/`.
-
-### 4. Or Run the Web UI (FastAPI + React)
-Start the FastAPI backend (Terminal 1):
+### 3. Option A — Run the Web UI (FastAPI + React)
+Terminal 1 (Backend):
 ```bash
 source .venv/bin/activate
 uvicorn api:app --reload
 ```
-Start the React frontend (Terminal 2):
+Terminal 2 (Frontend):
 ```bash
 cd web
 npm install
 npm run dev
 ```
-Then open `http://localhost:5173`.
+Open `http://localhost:5173`.
+
+### 4. Option B — Run the Interactive CLI
+```bash
+source .venv/bin/activate
+python main.py
+```
 
 ---
 
 ## Inspecting the MCP Server Standalone
-You can inspect and test `mcp_server.py` without connecting an LLM using the **MCP Inspector** (requires Node.js >= 22):
+Test `mcp_server.py` directly using the official **MCP Inspector** (requires Node.js >= 22):
 ```bash
 npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py
 ```
@@ -112,6 +130,4 @@ npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py
 ```bash
 pytest -v
 ```
-Covers:
-- MCP server CRUD operations, path traversal blocking, and prompt interpolation (`tests/test_mcp_server.py`).
-- Provider-agnostic tool loop and message translation for Gemini, OpenAI-compatible, and Anthropic adapters (`tests/test_llm_adapters.py`).
+Covers MCP server CRUD operations, path traversal blocking, prompt interpolation, provider-agnostic tool loop, adapter translations, and FastAPI endpoints (including SSE streaming).
