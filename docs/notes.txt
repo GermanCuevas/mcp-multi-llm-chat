@@ -1,0 +1,4 @@
+Meeting notes:
+- Remember to test the MCP server with MCP Inspector before building the client.
+- Keep the LLM provider decoupled using the Adapter pattern.
+- Add unit tests for path traversal protection and tool execution.
